@@ -1,0 +1,23 @@
+# Stock Trader (Assignment 3)
+
+One browser application: price history → features → neural network (expected 20-day return) → LLM news sentiment → ranking → goal portfolio → cheapest trade plan (Assignment 1 planner) → written explanation.
+
+## Run it
+No install and no server. Unzip, keep the `css` and `js` folders next to `index.html`, and open `index.html` in a browser (needs internet only for the web fonts and, optionally, the LLM).
+
+1. Click **Use demo data (fictional)**, or choose your own price CSV (`date, symbol/ticker/name, close, volume`) and news CSV (`symbol, timestamp, headline`).
+2. Adjust the split dates, network size, learning rate, epochs, cash, fee, number of picks and sentiment weight.
+3. Click **Run full pipeline**. Every stage appears on the right.
+
+## Supply an API key
+Tick **Use the LLM**, paste your Anthropic API key into **API key**, and set **Model** if you want a different one. The key stays in the page's memory and is sent only to `api.anthropic.com`; it is never saved. The LLM scores headlines (JSON score and a short reason) and writes the explanation. It is never asked for prices, dates or arithmetic.
+
+## Offline mode
+Leave **Use the LLM** unticked (or leave the key empty). Every sentiment becomes 0.00 with reason "offline", the explanation comes from a built-in template, and everything else runs the same. Any LLM failure falls back to this automatically.
+
+## Notes
+- Features use bars strictly before each row's date; the scaler is fit on training rows only; the split is chronological with a 20-day embargo at both boundaries; the test block is used once.
+- Headlines are filtered to those published strictly before the decision date, and the app stops if one slips through.
+- Sentiment is not part of the network's inputs here; it is combined with the predicted return in the ranking (final score = predicted return + weight × sentiment). It cannot be back-tested without historical scored headlines.
+- The demo headlines are fictional and random; they carry no information about returns.
+- Files: `js/features.js`, `js/forest.js` (Assignment 2), `js/planner.js` (Assignment 1, rebuilt to scale), `js/nn.js`, `js/llm.js`, `js/app.js` (GUI and pipeline).
