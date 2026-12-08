@@ -8,6 +8,7 @@
 <div class="panel"><h2>1 · Data</h2>
 <label for="file">Price history CSV: date, symbol/ticker/name, close, volume</label><input type="file" id="file" accept=".csv">
 <label for="newsfile" style="margin-top:10px">News CSV: symbol, timestamp, headline</label><input type="file" id="newsfile" accept=".csv">
+<label for="typed" style="margin-top:10px">Or type / paste headlines, one per line: SYMBOL, date, headline</label><textarea class="h" id="typed" placeholder="KO, 2024-12-20, Coca-Cola raises full-year outlook"></textarea><div class="note">Added to any news file above. Only headlines from the 30 days before the decision date are scored.</div>
 <div class="row" style="margin-top:10px"><div><button id="sample" type="button">Use demo data (fictional)</button></div></div>
 <div class="note" id="info">No data loaded.</div></div>
 <div class="panel"><h2>2 · Split &amp; network</h2>

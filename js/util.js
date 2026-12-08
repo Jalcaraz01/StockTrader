@@ -1,5 +1,5 @@
 // Constants, formatting helpers, seeded RNG, file saving
-const H=20,NB=64,FN=['ret5','ret20','px/ma50','ma20/ma50','vol/avg20','volat20','ret10','px/high20'],F=FN.length;
+const H=20,NB=64,FN=['ret5','ret20','px/ma50','ma20/ma50','vol/avg20','volat20','ret10','px/high20'],F=FN.length,NF=6; // NF: features fed to BOTH the forest and the network (first six of FN)
 const $=i=>document.getElementById(i);let DATA=null,SAMPLE='';
 const pct=x=>(100*x).toFixed(1)+'%',usd=x=>'$'+x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const rngf=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};

@@ -5,7 +5,7 @@ function loadCSV(txt){
  const di=ix(['date','datetime','timestamp','day']),si=ix(['symbol','ticker','name','stock','code']),ci=ix(['close','adj close','adj_close','adjclose','close_price','price']),vi=ix(['volume','vol']);
  if([di,si,ci,vi].some(i=>i<0))throw new Error('Header must contain date, symbol (or ticker/name), close and volume columns.');
  const S={};for(let i=1;i<L.length;i++){const l=L[i];if(!l)continue;const p=l.includes('"')?l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/):l.split(',');
-  const c=parseFloat(p[ci]),v=parseFloat(p[vi]),d=iso(p[di]||'');if(!(c>0)||isNaN(v)||!d)continue;(S[p[si].replace(/"/g,'').trim()]??=[]).push([d,c,v])}
+  const c=parseFloat(p[ci]),v=parseFloat(p[vi]),d=iso(p[di]||'');if(!(c>0)||isNaN(v)||!d)continue;(S[p[si].replace(/"/g,'').trim().toUpperCase()]??=[]).push([d,c,v])}
  const st={};let rows=0,mn='9',mx='0';
  for(const k in S){const a=S[k].sort((x,y)=>x[0]<y[0]?-1:x[0]>y[0]?1:0);if(a.length<50+H+30)continue;st[k]={d:a.map(x=>x[0]),c:a.map(x=>x[1]),v:a.map(x=>x[2])};rows+=a.length;
   if(a[0][0]<mn)mn=a[0][0];if(a[a.length-1][0]>mx)mx=a[a.length-1][0]}
@@ -23,8 +23,19 @@ function loadNews(txt){const L=txt.split(/\r?\n/),hd=L[0].split(',').map(s=>s.re
  if([si,ti,hi].some(i=>i<0))throw new Error('News file needs symbol, timestamp (or date) and headline columns.');
  const M={};let n=0,mn='9',mx='0';
  for(let i=1;i<L.length;i++){const l=L[i];if(!l)continue;const p=l.includes('"')?l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/):l.split(',');const d=iso(p[ti]||'');if(!d||!p[hi])continue;
-  (M[p[si].replace(/"/g,'').trim()]??=[]).push({d,t:p[ti].replace(/"/g,'').trim(),h:p[hi].replace(/"/g,'').trim()});n++;if(d<mn)mn=d;if(d>mx)mx=d}
+  (M[p[si].replace(/"/g,'').trim().toUpperCase()]??=[]).push({d,t:p[ti].replace(/"/g,'').trim(),h:p[hi].replace(/"/g,'').trim()});n++;if(d<mn)mn=d;if(d>mx)mx=d}
  for(const k in M)M[k].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);return{M,n,syms:Object.keys(M).length,mn,mx}}
+// Typed/pasted headlines: one per line "SYMBOL, date or timestamp, headline". The headline may contain commas.
+function parseTyped(txt){const M={},bad=[];let n=0;
+ txt.split(/\r?\n/).forEach((l,k)=>{if(!l.trim())return;const a=l.indexOf(','),b=a<0?-1:l.indexOf(',',a+1);
+  const s=a<0?'':l.slice(0,a).replace(/"/g,'').trim().toUpperCase(),t=b<0?'':l.slice(a+1,b).replace(/"/g,'').trim(),h=b<0?'':l.slice(b+1).trim().replace(/^"|"$/g,'').trim();
+  const d=/^\d{4}-\d{2}-\d{2}/.test(t)||/[a-z]/i.test(t)||/\d+[\/.-]\d+[\/.-]\d+/.test(t)?iso(t):null;
+  if(!s||!d||!h){bad.push(k+1);return}(M[s]??=[]).push({d,t,h});n++});return{M,n,bad}}
+// File headlines + typed headlines in one store, same shape as loadNews returns.
+function mergeNews(file,typed){if(!typed.n)return file;const M={};
+ for(const src of[file?file.M:{},typed.M])for(const k in src)(M[k]??=[]).push(...src[k]);
+ let n=0,mn='9',mx='0';for(const k in M){M[k].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);n+=M[k].length;for(const h of M[k]){if(h.d<mn)mn=h.d;if(h.d>mx)mx=h.d}}
+ return{M,n,syms:Object.keys(M).length,mn,mx}}
 // Fictional demo headlines for the synthetic demo tickers. Random: carries no information about returns.
 function makeNews(D){const r=rngf(3),P=['raises full-year outlook','beats quarterly earnings estimates','announces share buyback','wins large new contract'],N=['cuts full-year outlook','misses quarterly earnings estimates','faces regulatory investigation','announces product recall'],U=['names new chief financial officer','schedules annual shareholder meeting'];
  let out='symbol,timestamp,headline\n';const all=D.all,last=all.length;
