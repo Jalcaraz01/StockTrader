@@ -16,14 +16,14 @@ function adam(n,lr,bs){n.t++;const b1=.9,b2=.999,c1=1-b1**n.t,c2=1-b2**n.t;
  for(let l=0;l<n.W.length;l++)for(const[P,G,M,V]of[[n.W[l],n.gW[l],n.mW[l],n.vW[l]],[n.B[l],n.gB[l],n.mB[l],n.vB[l]]])
   for(let k=0;k<P.length;k++){const g=G[k]/bs;M[k]=b1*M[k]+(1-b1)*g;V[k]=b2*V[k]+(1-b2)*g*g;P[k]-=lr*(M[k]/c1)/(Math.sqrt(V[k]/c2)+1e-8);G[k]=0}}
 const snap=n=>({W:n.W.map(w=>w.slice()),B:n.B.map(b=>b.slice())}),restore=(n,s)=>{s.W.forEach((w,l)=>n.W[l].set(w));s.B.forEach((b,l)=>n.B[l].set(b))};
-const row=(X,q)=>X.subarray(q*NF,q*NF+NF);
-function mse(n,idx,X,Y){let s=0;for(const q of idx){const e=fwd(n,row(X,q))-Y[q];s+=e*e}return s/idx.length}
+const row=(X,q,k=NF)=>X.subarray(q*k,q*k+k); // k = inputs per row (6 or 7)
+function mse(n,idx,X,Y){let s=0;for(const q of idx){const e=fwd(n,row(X,q,n.sz[0]))-Y[q];s+=e*e}return s/idx.length}
 // Epoch 0 (the untrained, predict-the-average network) is scored on validation too and is a valid early-stopping
 // choice, so the network handed on is never worse on validation than predicting the average.
 async function trainNet(net,tr,va,X,Y,o,onEpoch){const r=o.rng,h={tr:[],va:[],v0:mse(net,va,X,Y)};let best=h.v0,bi=0,bs=snap(net),bad=0;const idx=Int32Array.from(tr);
  for(let ep=1;ep<=o.epochs;ep++){const m=Math.min(idx.length,o.cap);
   for(let i=0;i<m;i++){const j=i+Math.floor(r()*(idx.length-i)),t=idx[i];idx[i]=idx[j];idx[j]=t}
-  let se=0;for(let s=0;s<m;s+=o.batch){const e=Math.min(m,s+o.batch);for(let k=s;k<e;k++){const q=idx[k],er=fwd(net,row(X,q))-Y[q];se+=er*er;bwd(net,2*er)}adam(net,o.lr,e-s)}
+  let se=0;for(let s=0;s<m;s+=o.batch){const e=Math.min(m,s+o.batch);for(let k=s;k<e;k++){const q=idx[k],er=fwd(net,row(X,q,net.sz[0]))-Y[q];se+=er*er;bwd(net,2*er)}adam(net,o.lr,e-s)}
   const vl=mse(net,va,X,Y);h.tr.push(se/m);h.va.push(vl);
   if(vl<best){best=vl;bi=ep;bs=snap(net);bad=0}else bad++;
   onEpoch(h,ep,bad>=o.patience);if(bad>=o.patience)break;await tick()}
