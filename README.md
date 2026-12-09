@@ -13,7 +13,11 @@ No install and no server. Unzip, keep the `css` and `js` folders next to `index.
 - **News CSV**: any file with a symbol column (`symbol`/`ticker`/`name`/`stock`), a time column (`timestamp`/`date`/`datetime`/`time`/`published`) and a text column (`headline`/`title`/`text`). Symbols are matched to the price file ignoring upper/lower case; headlines for symbols not in the price file are counted and listed in a warning, then ignored.
 - **Type / paste headlines**: one per line, `SYMBOL, date, headline` (the headline may contain commas). They are added to any loaded file. Unreadable lines are reported by line number.
 - Only headlines published in the 30 days before the decision date are scored; the data panel shows how many fall in that window.
-- `get_news.py` builds a real news file for the tickers in a price CSV from the free Alpaca News API (Benzinga headlines). Instructions are at the top of the script.
+
+## Data
+- `prices.csv`: 30 large US stocks across seven sectors, 2018-01-02 to 2023-12-29, daily adjusted close and volume from Yahoo Finance. Made by `get_data.py` (copied from Assignment 2; needs `pip install yfinance pandas`). The dates and the stock list changed: FNSPID has no news for 11 of the Assignment 2 stocks and only part of 2018-2023 for 9 more, so those 20 were replaced by companies from the same sectors that have headlines in every year (10 Assignment 2 stocks are kept).
+- `news.csv`: headlines for the same 30 stocks from the FNSPID dataset (Dong, Fan & Peng 2024, https://huggingface.co/datasets/Zihan1004/FNSPID, CC BY-NC 4.0), at most 3 per stock per day (85,960 headlines). Made by `get_fnspid.py`, which reads only the needed parts of the 23 GB source file (standard-library Python, no account).
+- Why 2018-2023: FNSPID ends in December 2023, and the network needs headlines in the training years as well as the test year. Alpaca's free news (`get_news.py`) only reaches back about 6-9 months, so it can supply current headlines but not training history.
 
 ## Supply an API key
 Tick **Use the LLM**, paste your Anthropic API key into **API key**, and set **Model** if you want a different one. The key stays in the page's memory and is sent only to `api.anthropic.com`; it is never saved. The LLM scores headlines (JSON score and a short reason) and writes the explanation. It is never asked for prices, dates or arithmetic.

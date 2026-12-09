@@ -10,7 +10,8 @@ function runA1(job){return new Promise((resolve,reject)=>{
  const here=()=>setTimeout(()=>{try{resolve(SolverCore().solve(job))}catch(x){reject(x)}},0);let w;
  try{const src=SolverCore.toString()+'\n'+workerMain.toString()+'\nworkerMain();';w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))}catch(e){here();return}
  w.onmessage=({data})=>{if(data.type==='progress')return;w.terminate();if(data.type==='error')reject(new Error(data.message));else resolve(data.out)};
- w.onerror=e=>{if(e.preventDefault)e.preventDefault();w.terminate();here()}})}
+ w.onerror=e=>{if(e.preventDefault)e.preventDefault();w.terminate();here()};
+ w.postMessage(job)})}
 
 // hold, goal: {symbol: shares}. px: {symbol: price in cents}. cash, fee: cents. limit: A* node limit.
 // Returns {steps:[{dir,sym,lot,cashAfter}], fees, net, h0, expansions, ms}
