@@ -1,6 +1,6 @@
 # Stock Trader (CS 4200 Class Project)
 
-**Team:** Allison Nguyen, Justin Alcaraz, Alexandria A.
+**Team:** Allison Nguyen, Justin Alcaraz, Alexandria Aguila
 
 A browser app that predicts 20-day stock returns with a neural network, adds LLM news sentiment, picks a portfolio, plans the trades with the Assignment 1 A* planner, and explains the plan in plain English. Results are in `SUMMARY.txt`; screenshots of a full run are in `screenshots/`.
 
