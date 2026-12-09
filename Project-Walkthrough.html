@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS 4200 — Class Project Walkthrough</title>
+<style>
+  :root{
+    --green:#005030; --deep:#003A23; --gold:#FFB81C; --teal:#00838A;
+    --citrus:#FF7500; --rose:#B52B4C; --avocado:#A4D65E;
+    --ink:#1A1A16; --muted:#6E6A61; --faint:#9A958B;
+    --card:#F7F5F1; --border:#E3DED4; --egg:#F2EEE8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);
+       font:14px/1.6 Calibri,Candara,Segoe UI,system-ui,sans-serif}
+  header{background:var(--green);color:#fff;padding:18px 24px}
+  header h1{margin:0;font-size:21px;letter-spacing:.2px}
+  header p{margin:4px 0 0;color:#A9BAAF;font-size:13px}
+  main{max-width:1120px;margin:0 auto;padding:20px 24px 70px}
+  h2{font-size:13px;letter-spacing:1.1px;text-transform:uppercase;
+     color:var(--teal);margin:30px 0 10px}
+  h3{font-size:15px;margin:0 0 8px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:16px}
+  .card+.card{margin-top:12px}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--teal);
+     text-align:left;padding:6px 8px;border-bottom:2px solid var(--border)}
+  td{padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+  td.num,th.num{text-align:right}
+  button{font:inherit;font-weight:bold;border:0;border-radius:4px;padding:8px 14px;cursor:pointer}
+  .primary{background:var(--green);color:#fff}
+  .ghost{background:var(--egg);color:var(--ink);font-weight:normal}
+  pre{background:#fff;border:1px solid var(--border);border-radius:4px;
+      padding:10px;overflow:auto;font:12px/1.6 Consolas,Courier New,monospace;margin:0}
+  code{font:12px/1.4 Consolas,Courier New,monospace;background:var(--egg);
+       padding:1px 5px;border-radius:3px}
+  .note{font-size:12.5px;color:var(--muted)}
+  .scroll{overflow-x:auto}
+  .trap{background:#FFF6E0;border-left:4px solid var(--gold);border-radius:4px;
+        padding:10px 12px;margin-top:12px;font-size:13px}
+  .trap b{color:#8A6100}
+  .rule{background:#FDEFF2;border-left:4px solid var(--rose);border-radius:4px;
+        padding:10px 12px;margin-top:12px;font-size:13px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:11px;font-size:11px;
+        font-weight:bold;letter-spacing:.4px}
+  .p-num{background:#DCEBD8;color:#20350C}
+  .p-txt{background:#D7EDEF;color:#064F54}
+  .p-new{background:var(--gold);color:#4A3500}
+  .p-old{background:var(--egg);color:var(--muted)}
+  .steps{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .steps button{background:#fff;border:1px solid var(--border);color:var(--muted);
+                font-weight:normal;font-size:12.5px;padding:6px 11px}
+  .steps button.on{background:var(--green);color:#fff;border-color:var(--green);font-weight:bold}
+  .half{display:flex;gap:16px;flex-wrap:wrap}
+  .half>*{flex:1 1 400px;min-width:0}
+  .chain{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .chain div{flex:1 1 220px;background:var(--deep);border-radius:5px;padding:11px 13px}
+  .chain b{display:block;color:var(--gold);font-size:14px;margin-bottom:2px}
+  .chain span{color:#A9BAAF;font-size:12px}
+  svg text{font-family:Calibri,Segoe UI,system-ui,sans-serif}
+  .box{cursor:pointer}
+  .box rect{transition:all .18s}
+  .box:hover rect{stroke-width:3}
+  ul{margin:8px 0 0;padding-left:20px}
+  li{margin-bottom:4px}
+  .legend span{display:inline-block;margin-right:16px;font-size:12px;color:var(--muted)}
+  .sw{width:11px;height:11px;border-radius:2px;display:inline-block;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Class Project — The Stock Trader</h1>
+  <p>CS 4200 · a visual walkthrough of what you are building, stage by stage</p>
+</header>
+
+<main>
+
+  <h2>Where this fits</h2>
+  <div class="chain">
+    <div><b>Assignment 1 — Trade Planner</b><span>Search. Given a goal portfolio, find the cheapest trades.</span></div>
+    <div><b>Assignment 2 — Stock Picker</b><span>Random forest. Decide which stocks to aim for.</span></div>
+    <div><b>Class Project — Stock Trader</b><span>ANN + LLM. Predict how much, read the news, run it all end to end.</span></div>
+  </div>
+  <p class="note">Class Project does not throw the first two away. It calls them. Your Assignment 1
+     planner becomes a function in this app, and your Assignment 2 forest becomes the thing your
+     neural network has to beat.</p>
+
+  <h2>The architecture</h2>
+  <div class="card">
+    <p class="note" style="margin:0 0 10px">Click any box to see what goes in, what comes out, and
+       what usually goes wrong there. Or press <b>Run the flow</b> to watch it light up in order.</p>
+    <div class="scroll"><div id="arch"></div></div>
+    <p class="legend" style="margin:10px 0 0">
+      <span><i class="sw" style="background:#005030"></i>numeric path — your code</span>
+      <span><i class="sw" style="background:#00838A"></i>text path — the LLM</span>
+      <span><i class="sw" style="background:#FFB81C"></i>output the user sees</span>
+      <span><i class="sw" style="background:#B52B4C"></i>from Assignment 1</span>
+    </p>
+    <p style="margin:12px 0 0"><button class="primary" onclick="playFlow()">▶ Run the flow</button>
+      <button class="ghost" onclick="resetFlow()">reset</button></p>
+  </div>
+  <div id="detail" class="card" style="margin-top:12px">
+    <h3>Pick a box above</h3>
+    <p class="note">Each stage has a short description, the shape of the data moving through it, and
+      the mistake students most often make there.</p>
+  </div>
+
+  <h2>Stage by stage</h2>
+  <div class="steps" id="steps"></div>
+  <div id="stage"></div>
+
+  <h2>Inside the neural network</h2>
+  <div class="card">
+    <div class="scroll"><div id="nn"></div></div>
+    <p class="note" style="margin-top:10px">Seven inputs in, one number out. Two hidden layers is
+      plenty — this is a small problem and a bigger network will memorise the training set rather
+      than learn anything. The seventh input is the only thing the LLM contributes to the
+      prediction, and it arrives already scaled to the same range as the other six.</p>
+    <div class="half" style="margin-top:14px">
+      <div>
+        <h3>Suggested settings</h3>
+        <table>
+          <tbody>
+          <tr><td>Hidden layers</td><td class="num"><code>32, 16</code></td></tr>
+          <tr><td>Activation</td><td class="num"><code>ReLU</code></td></tr>
+          <tr><td>Output</td><td class="num"><code>1, linear</code></td></tr>
+          <tr><td>Loss</td><td class="num"><code>MSE</code></td></tr>
+          <tr><td>Optimiser</td><td class="num"><code>Adam, lr 0.001</code></td></tr>
+          <tr><td>Stopping</td><td class="num">early, on validation</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3>Why these</h3>
+        <p class="note" style="margin:0">You have roughly ten to fifteen thousand rows and six real
+          features. That is a small problem. A linear output and MSE loss because you are predicting
+          a <em>return</em>, not a yes/no — the whole reason to move from the forest to a network is
+          to get a number you can rank and size positions with. Early stopping on a validation slice
+          because a network will happily keep fitting noise until you tell it to stop.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>What the LLM is asked, exactly</h2>
+  <div class="card">
+    <div class="half">
+      <div>
+        <h3>Prompt you send</h3>
+<pre>You score financial news sentiment.
+
+Stock: KO
+Headlines (all published before 2024-03-14):
+ 1. "Coca-Cola raises full-year outlook"
+ 2. "Bottling partner strike enters third week"
+ 3. "KO announces 0.3% dividend increase"
+
+Return JSON only:
+{"score": &lt;-1.0 to 1.0&gt;, "reason": "&lt;12 words max&gt;"}</pre>
+        <p class="note" style="margin-top:8px">Notice what is <em>not</em> in the prompt: no price,
+          no share count, no date arithmetic, nothing to look up. Everything it needs is in front of it.</p>
+      </div>
+      <div>
+        <h3>Response you parse</h3>
+<pre>{"score": 0.25,
+ "reason": "Raised outlook offset by ongoing strike"}</pre>
+        <p class="note" style="margin-top:8px">You parse the JSON, clamp <code>score</code> to
+          [−1, 1], and hand it to the normaliser as feature #7. The <code>reason</code> string is
+          display only — show it in your GUI so a human can sanity-check the number.</p>
+        <div class="rule"><b>If the call fails, the parse fails, or the key is missing:</b>
+          score becomes 0.0, reason becomes &ldquo;offline&rdquo;, and the app keeps running.
+          Graders may have no API key.</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>The four ways to leak</h2>
+  <div class="card">
+    <p class="note" style="margin:0 0 4px">Every one of these produces impressive results and a
+      worthless model. In rough order of how often they happen:</p>
+    <table>
+      <thead><tr><th style="width:26%">Leak</th><th>What it looks like</th><th style="width:28%">How to catch it</th></tr></thead>
+      <tbody>
+        <tr><td><b>Normalising over everything</b></td>
+            <td>You compute mean and standard deviation on the full dataset, then split. The
+                training rows now carry information about the test period.</td>
+            <td>Fit the scaler on training rows only. Print the two means and confirm you reused them.</td></tr>
+        <tr><td><b>Random split</b></td>
+            <td>You shuffle rows and take 80/20. The model sees the same week on both sides.</td>
+            <td>Sort by date, cut by date, and print the date ranges in your GUI.</td></tr>
+        <tr><td><b>No embargo</b></td>
+            <td>Your label looks 20 days ahead, so the last 20 training rows peek into test.</td>
+            <td>Drop those rows. Show the gap in the displayed date ranges.</td></tr>
+        <tr><td><b>News from the future</b></td>
+            <td>A headline published after your decision date gets scored into that date's features.</td>
+            <td>Filter headlines by timestamp before building the prompt. Assert it in code.</td></tr>
+      </tbody>
+    </table>
+    <div class="trap"><b>The tell:</b> if your direction accuracy goes above 80%, or R² anywhere
+      near 1, stop. You have not discovered anything. Work down the list above, top to bottom.</div>
+  </div>
+
+  <h2>Honest results look like this</h2>
+  <div class="card">
+    <div class="scroll">
+    <table>
+      <thead><tr><th>Model</th><th class="num">Test direction acc.</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Baseline — always predict the majority class</td><td class="num">52.1%</td><td class="note">the number to beat</td></tr>
+        <tr><td>Assignment 2 random forest</td><td class="num">54.0%</td><td class="note">a couple of points. real, but small</td></tr>
+        <tr><td>Feed-forward ANN, 6 features</td><td class="num">53.6%</td><td class="note">about the same. normal on tabular data</td></tr>
+        <tr><td>Feed-forward ANN + LLM sentiment</td><td class="num">54.3%</td><td class="note">slightly better, within noise</td></tr>
+        <tr><td style="color:var(--rose)"><b>Anything above 80%</b></td><td class="num" style="color:var(--rose)">—</td><td class="note" style="color:var(--rose)">a bug, not a discovery</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note" style="margin-top:10px">These are illustrative numbers, not targets. A network
+      that lands slightly behind the forest is a perfectly good submission. <b>You are graded on
+      whether the pipeline is correct and the evaluation is honest, not on the score.</b></p>
+    <div class="trap"><b>Required:</b> run it once with the sentiment feature and once with that
+      feature zeroed out. Report both. If removing the LLM changes nothing, say so — that is a
+      finding, and it is worth more than a tuned number you cannot explain.</div>
+  </div>
+
+
+</main>
+
+<script>
+/* ------------------------------------------------------------------ *
+ *  Architecture diagram
+ * ------------------------------------------------------------------ */
+const C={num:"#005030",txt:"#00838A",out:"#FFB81C",a1:"#B52B4C"};
+
+const BOXES=[
+ {id:"px",   x:14,  y:34,  w:168,h:50, c:C.num, t:"Price & Volume",     s:"daily history"},
+ {id:"news", x:14,  y:258, w:168,h:50, c:C.txt, t:"News Headlines",     s:"timestamped text"},
+ {id:"feat", x:216, y:34,  w:168,h:50, c:C.num, t:"Feature Builder",    s:"6 numbers per row"},
+ {id:"llm",  x:216, y:258, w:168,h:50, c:C.txt, t:"LLM Sentiment",      s:"score −1 … +1"},
+ {id:"norm", x:418, y:34,  w:150,h:50, c:C.num, t:"Normalise",          s:"train stats only"},
+ {id:"cat",  x:418, y:150, w:150,h:50, c:C.num, t:"Concatenate",        s:"6 + 1 = 7 inputs"},
+ {id:"ann",  x:602, y:150, w:160,h:50, c:C.num, t:"Feed-forward ANN",   s:"32 → 16 → 1"},
+ {id:"pred", x:796, y:150, w:160,h:50, c:C.out, t:"Expected Return",    s:"one number per stock"},
+ {id:"rank", x:796, y:258, w:160,h:50, c:C.num, t:"Rank & Allocate",    s:"top N, cash split"},
+ {id:"plan", x:602, y:366, w:160,h:50, c:C.a1,  t:"A1 Planner",         s:"cheapest trades"},
+ {id:"seq",  x:796, y:366, w:160,h:50, c:C.out, t:"Trade Sequence",     s:"buy / sell list"},
+ {id:"exp",  x:380, y:366, w:160,h:50, c:C.txt, t:"LLM Explainer",      s:"plain English"},
+ {id:"plain",x:168, y:366, w:160,h:50, c:C.out, t:"Written Plan",       s:"what the user reads"}
+];
+
+const ARROWS=[
+ ["px","feat"],["feat","norm"],["norm","cat"],["news","llm"],["llm","cat"],
+ ["cat","ann"],["ann","pred"],["pred","rank"],["rank","plan"],["plan","seq"],
+ ["seq","exp"],["exp","plain"]
+];
+const ORDER=["px","feat","norm","news","llm","cat","ann","pred","rank","plan","seq","exp","plain"];
+
+function box(id){return BOXES.find(b=>b.id===id);}
+function anchors(a,b){
+  const A=box(a),B=box(b);
+  const ac={x:A.x+A.w/2,y:A.y+A.h/2}, bc={x:B.x+B.w/2,y:B.y+B.h/2};
+  const dx=bc.x-ac.x, dy=bc.y-ac.y;
+  if(Math.abs(dx)>Math.abs(dy)){
+    return dx>0 ? [{x:A.x+A.w,y:ac.y},{x:B.x,y:bc.y}]
+                : [{x:A.x,y:ac.y},{x:B.x+B.w,y:bc.y}];
+  }
+  return dy>0 ? [{x:ac.x,y:A.y+A.h},{x:bc.x,y:B.y}]
+              : [{x:ac.x,y:A.y},{x:bc.x,y:B.y+B.h}];
+}
+
+function drawArch(){
+  let g=`<svg viewBox="0 0 980 440" width="100%" style="min-width:860px">
+    <defs><marker id="ah" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#9A958B"/></marker></defs>`;
+  // lanes
+  g+=`<rect x="6" y="18" width="968" height="104" fill="#F7F5F1" rx="5"/>
+      <text x="14" y="14" font-size="10.5" fill="#6E6A61">NUMERIC PATH — your code owns every number here</text>`;
+  g+=`<rect x="6" y="242" width="968" height="84" fill="#F2F8F8" rx="5"/>
+      <text x="14" y="238" font-size="10.5" fill="#00838A">TEXT PATH — the LLM reads words and returns one score</text>`;
+  for(const [a,b] of ARROWS){
+    const [p,q]=anchors(a,b);
+    const mx=(p.x+q.x)/2;
+    const d = Math.abs(p.y-q.y)<2
+      ? `M${p.x} ${p.y} L${q.x} ${q.y}`
+      : `M${p.x} ${p.y} C${mx} ${p.y} ${mx} ${q.y} ${q.x} ${q.y}`;
+    g+=`<path id="arr-${a}-${b}" d="${d}" fill="none" stroke="#9A958B"
+         stroke-width="1.6" marker-end="url(#ah)" opacity=".75"/>`;
+  }
+  for(const b of BOXES){
+    g+=`<g class="box" id="g-${b.id}" onclick="showDetail('${b.id}')">
+      <rect id="r-${b.id}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5"
+            fill="#fff" stroke="${b.c}" stroke-width="2"/>
+      <text x="${b.x+b.w/2}" y="${b.y+21}" font-size="13" font-weight="bold"
+            fill="${b.c}" text-anchor="middle">${b.t}</text>
+      <text x="${b.x+b.w/2}" y="${b.y+38}" font-size="11"
+            fill="#6E6A61" text-anchor="middle">${b.s}</text>
+    </g>`;
+  }
+  g+=`<text x="684" y="348" font-size="10.5" fill="#B52B4C">reuses Assignment 1</text>`;
+  g+="</svg>";
+  document.getElementById('arch').innerHTML=g;
+}
+
+/* ---------- detail panel ---------- */
+const DETAIL={
+ px:{t:"Price & Volume History",
+     i:"A file of daily bars — symbol, date, close, volume.",
+     o:"The same data, in memory, sorted by date.",
+     trap:"Check for splits and gaps. A 7-for-1 split looks like an 85% crash to your feature builder."},
+ news:{t:"News Headlines",
+     i:"Headlines with a publication timestamp, per symbol.",
+     o:"For each symbol and date, the headlines published strictly before that date.",
+     trap:"This filter is the whole game. A headline from the afternoon of the decision day is already the future."},
+ feat:{t:"Feature Builder",
+     i:"Price and volume history.",
+     o:"Six numbers per stock per date: ret5, ret20, px/ma50, ma20/ma50, vol/avg20, volatility20.",
+     trap:"Every window must end strictly before the decision date. Off-by-one here is invisible and fatal."},
+ llm:{t:"LLM Sentiment Scorer",
+     i:"A handful of headlines, as text, in the prompt.",
+     o:"A single score between −1 and +1, plus a short reason string for display.",
+     trap:"Never ask it for a price, a date or a calculation. It will answer confidently and be wrong."},
+ norm:{t:"Normalise",
+     i:"Raw feature values.",
+     o:"Values scaled to roughly mean 0, standard deviation 1.",
+     trap:"Fit the scaler on TRAINING ROWS ONLY, then apply those same numbers to test. Fitting on everything is the quietest leak in the assignment."},
+ cat:{t:"Concatenate",
+     i:"Six normalised price features plus one sentiment score.",
+     o:"A 7-element input vector per stock per date.",
+     trap:"Scale sentiment like everything else. An unscaled feature in [−1,1] next to scaled ones will be under-weighted."},
+ ann:{t:"Feed-forward ANN",
+     i:"The 7-element vector.",
+     o:"One number — the predicted return over the forward horizon.",
+     trap:"Early-stop on a validation slice carved from the END of training. Not on the test set, which you touch once."},
+ pred:{t:"Expected Return",
+     i:"Network output per stock on the decision date.",
+     o:"A ranked list — highest expected return first.",
+     trap:"This is a prediction, not a promise. Display it to three decimals and resist the urge to believe it."},
+ rank:{t:"Rank & Allocate",
+     i:"Ranked predictions plus the cash the user entered.",
+     o:"A goal portfolio: symbols and whole share counts that fit the cash.",
+     trap:"Whole shares only, and the total must not exceed cash. Equal dollar amounts across the top N is fine and easy to defend."},
+ plan:{t:"Assignment 1 Planner",
+     i:"Current holdings, the goal portfolio, the fee.",
+     o:"The cheapest legal sequence of buys and sells.",
+     trap:"Call your own Assignment 1 code. Cash cannot go negative mid-plan — that constraint is still live."},
+ seq:{t:"Trade Sequence",
+     i:"The planner's output.",
+     o:"An ordered list of trades with the total fee.",
+     trap:"Show the running cash balance next to each trade so a reader can verify the plan is legal."},
+ exp:{t:"LLM Explainer",
+     i:"The finished plan, passed in as text — every number already computed by your code.",
+     o:"A paragraph a person can read.",
+     trap:"Display the raw prompt next to the output. If a number appears in the explanation that you did not put in the prompt, the model invented it."},
+ plain:{t:"Written Plan",
+     i:"The explainer's paragraph.",
+     o:"What the user actually reads.",
+     trap:"In offline mode this is a template you wrote. The app must still produce something sensible with the LLM switched off."}
+};
+
+function showDetail(id){
+  const d=DETAIL[id];
+  for(const b of BOXES){
+    const r=document.getElementById('r-'+b.id);
+    r.setAttribute('fill', b.id===id? '#FFF6E0':'#fff');
+  }
+  document.getElementById('detail').innerHTML=`
+    <h3>${d.t}</h3>
+    <table style="margin-top:6px">
+      <tbody>
+        <tr><td style="width:120px"><b>Goes in</b></td><td>${d.i}</td></tr>
+        <tr><td><b>Comes out</b></td><td>${d.o}</td></tr>
+      </tbody>
+    </table>
+    <div class="trap"><b>Watch out:</b> ${d.trap}</div>`;
+  document.getElementById('detail').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+let timer=null;
+function resetFlow(){
+  if(timer){clearInterval(timer);timer=null;}
+  for(const b of BOXES){
+    document.getElementById('r-'+b.id).setAttribute('fill','#fff');
+    document.getElementById('r-'+b.id).setAttribute('stroke-width','2');
+  }
+}
+function playFlow(){
+  resetFlow();
+  let k=0;
+  timer=setInterval(()=>{
+    if(k>0){
+      const prev=document.getElementById('r-'+ORDER[k-1]);
+      prev.setAttribute('fill','#F2EEE8'); prev.setAttribute('stroke-width','2');
+    }
+    if(k>=ORDER.length){clearInterval(timer);timer=null;return;}
+    const r=document.getElementById('r-'+ORDER[k]);
+    r.setAttribute('fill','#FFF6E0'); r.setAttribute('stroke-width','3.5');
+    k++;
+  },520);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Stage-by-stage walkthrough
+ * ------------------------------------------------------------------ */
+const STAGES=[
+ {n:"1. Load",
+  body:`<p>Read the price history and the headline file. Show the user what you loaded.</p>
+   <div class="scroll"><table>
+   <thead><tr><th>Symbol</th><th>Date</th><th class="num">Close</th><th class="num">Volume</th></tr></thead>
+   <tbody>
+   <tr><td>KO</td><td>2024-03-13</td><td class="num">61.42</td><td class="num">12,840,000</td></tr>
+   <tr><td>KO</td><td>2024-03-14</td><td class="num">61.88</td><td class="num">11,207,000</td></tr>
+   <tr><td>JNJ</td><td>2024-03-14</td><td class="num">158.03</td><td class="num">6,944,000</td></tr>
+   </tbody></table></div>
+   <p class="note" style="margin-top:8px">Display: number of symbols, date range, row count, and
+   how many headlines you have per symbol.</p>`},
+
+ {n:"2. Features & labels",
+  body:`<p>For each symbol on each date, compute the six features from days <em>before</em> that date,
+   and the label as the forward return.</p>
+   <div class="scroll"><table>
+   <thead><tr><th>ret5</th><th>ret20</th><th>px/ma50</th><th>ma20/ma50</th><th>vol/avg20</th><th>volat.</th><th class="num">label (fwd 20d)</th></tr></thead>
+   <tbody><tr><td>0.014</td><td>0.038</td><td>1.021</td><td>1.009</td><td>1.34</td><td>0.011</td><td class="num">+0.027</td></tr></tbody>
+   </table></div>
+   <div class="trap"><b>Change from Assignment 2:</b> the label is now the actual return, a decimal,
+   not a 0/1. That is what lets the network rank by magnitude instead of by vote share.</div>`},
+
+ {n:"3. Split",
+  body:`<p>Sort by date. Cut into three blocks, with a gap.</p>
+   <pre>|&lt;------- TRAIN -------&gt;|&lt;-20d-&gt;|&lt;- VAL -&gt;|&lt;---- TEST ----&gt;|
+ 2019-01            2022-09  embargo  2023-03        2024-03</pre>
+   <p class="note" style="margin-top:8px">Validation comes from the end of the training period and
+   is used for early stopping. The test block is touched once, at the very end.</p>
+   <div class="rule"><b>Print the three date ranges in your GUI.</b> It is the fastest way for
+   you and your grader to confirm the split is chronological and the embargo is really there.</div>`},
+
+ {n:"4. Normalise",
+  body:`<p>Compute mean and standard deviation on the training rows, then apply them everywhere.</p>
+   <pre>mu, sigma = mean(X_train), std(X_train)   # training rows ONLY
+
+X_train = (X_train - mu) / sigma
+X_val   = (X_val   - mu) / sigma          # same mu, same sigma
+X_test  = (X_test  - mu) / sigma          # same mu, same sigma</pre>
+   <div class="trap"><b>The classic mistake</b> is calling <code>fit_transform</code> on the whole
+   dataset and splitting afterwards. Nothing warns you. Your scores just quietly improve.</div>`},
+
+ {n:"5. Train the ANN",
+  body:`<p>Two hidden layers, ReLU, one linear output, MSE loss. Train until validation loss stops
+   improving, then stop.</p>
+   <pre>epoch  1   train 0.00412   val 0.00408
+epoch  5   train 0.00371   val 0.00389
+epoch 12   train 0.00338   val 0.00381   &lt;- best
+epoch 17   train 0.00309   val 0.00386
+epoch 22   train 0.00284   val 0.00394   &lt;- stop, restore epoch 12</pre>
+   <p class="note" style="margin-top:8px">Plot both curves in your GUI. The moment they separate is
+   the moment the network starts memorising, and students should be able to point at it.</p>`},
+
+ {n:"6. Score sentiment",
+  body:`<p>For each candidate symbol, gather the headlines published before the decision date, send
+   them to the LLM, and parse one score back.</p>
+   <div class="scroll"><table>
+   <thead><tr><th>Symbol</th><th class="num">Score</th><th>Reason returned</th></tr></thead>
+   <tbody>
+   <tr><td>KO</td><td class="num">+0.25</td><td>Raised outlook offset by ongoing strike</td></tr>
+   <tr><td>JNJ</td><td class="num">−0.60</td><td>Talc litigation ruling went against company</td></tr>
+   <tr><td>CAT</td><td class="num">0.00</td><td>No headlines in window</td></tr>
+   </tbody></table></div>
+   <div class="rule"><b>Offline mode:</b> every score becomes 0.00 and the app runs exactly as
+   before. Test this before you submit — it is how your work will probably be graded.</div>`},
+
+ {n:"7. Rank & allocate",
+  body:`<p>The network gives expected returns. Pick the top N, split the cash, floor to whole shares.</p>
+   <div class="scroll"><table>
+   <thead><tr><th>Symbol</th><th class="num">Pred. return</th><th class="num">Sentiment</th><th class="num">Price</th><th class="num">Shares</th><th class="num">Cost</th></tr></thead>
+   <tbody>
+   <tr><td>CAT</td><td class="num">+0.041</td><td class="num">0.00</td><td class="num">342.10</td><td class="num">18</td><td class="num">6,157.80</td></tr>
+   <tr><td>KO</td><td class="num">+0.029</td><td class="num">+0.25</td><td class="num">61.88</td><td class="num">100</td><td class="num">6,188.00</td></tr>
+   <tr><td>MSFT</td><td class="num">+0.024</td><td class="num">+0.10</td><td class="num">415.30</td><td class="num">15</td><td class="num">6,229.50</td></tr>
+   <tr><td>PG</td><td class="num">+0.019</td><td class="num">−0.05</td><td class="num">161.55</td><td class="num">38</td><td class="num">6,138.90</td></tr>
+   </tbody></table></div>
+   <p class="note" style="margin-top:8px">Equal dollar amounts across four picks, $25,000 cash,
+   whole shares, $286 left over. Simple and defensible.</p>`},
+
+ {n:"8. Plan the trades",
+  body:`<p>Hand the goal portfolio to your Assignment 1 planner along with current holdings and the fee.</p>
+   <pre>SELL 100 XOM   fee $5.00   cash  →  11,420.00
+SELL  50 VZ    fee $5.00   cash  →  13,385.00
+BUY  100 KO    fee $5.00   cash  →   7,192.00
+BUY   18 CAT   fee $5.00   cash  →   1,029.20
+...
+8 trades, total fees $40.00</pre>
+   <div class="trap"><b>Still true from Assignment 1:</b> cash cannot go negative at any point in
+   the sequence. Show the running balance so that is visible.</div>`},
+
+ {n:"9. Explain",
+  body:`<p>Pass the finished plan to the LLM as text and display what comes back — next to the prompt
+   you sent.</p>
+   <pre>This plan moves you out of two energy and telecom positions and into
+four names the model ranked highest for the coming month. Coca-Cola
+carries mildly positive news sentiment; Johnson &amp; Johnson was excluded
+despite a reasonable forecast because recent litigation headlines
+scored strongly negative. Eight trades, forty dollars in fees.</pre>
+   <div class="rule"><b>Every number in that paragraph was in the prompt.</b> If one appears that
+   you did not supply, the model made it up, and that is exactly the behaviour your one-page
+   summary should discuss.</div>`}
+];
+
+function drawSteps(){
+  document.getElementById('steps').innerHTML=
+    STAGES.map((s,i)=>`<button id="sb-${i}" onclick="showStage(${i})">${s.n}</button>`).join("");
+  showStage(0);
+}
+function showStage(i){
+  STAGES.forEach((_,k)=>document.getElementById('sb-'+k).className = k===i?'on':'');
+  document.getElementById('stage').innerHTML=
+    `<div class="card"><h3>${STAGES[i].n}</h3>${STAGES[i].body}</div>`;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Network diagram
+ * ------------------------------------------------------------------ */
+function drawNN(){
+  const W=900,H=330;
+  const inputs=["ret5","ret20","px / ma50","ma20 / ma50","vol / avg20","volatility20","LLM sentiment"];
+  const L=[{n:7,x:190,lab:"input"},{n:6,x:420,lab:"hidden · 32"},
+           {n:4,x:640,lab:"hidden · 16"},{n:1,x:830,lab:"output"}];
+  const ys=l=>{
+    const arr=[];
+    const span=H-110, step=span/(l.n+1);
+    for(let i=0;i<l.n;i++) arr.push(60+step*(i+1));
+    return arr;
+  };
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:760px">
+    <rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
+  const pos=L.map(l=>ys(l));
+  // edges
+  for(let li=0;li<L.length-1;li++){
+    for(const y1 of pos[li]) for(const y2 of pos[li+1])
+      g+=`<line x1="${L[li].x+13}" y1="${y1}" x2="${L[li+1].x-13}" y2="${y2}"
+           stroke="#E3DED4" stroke-width="1"/>`;
+  }
+  // nodes
+  L.forEach((l,li)=>{
+    g+=`<text x="${l.x}" y="38" font-size="11.5" fill="#00838A" text-anchor="middle"
+         font-weight="bold">${l.lab.toUpperCase()}</text>`;
+    pos[li].forEach((y,i)=>{
+      const isSent = li===0 && i===6;
+      const fill = li===0 ? (isSent?"#00838A":"#005030") : (li===L.length-1?"#FFB81C":"#A4D65E");
+      g+=`<circle cx="${l.x}" cy="${y}" r="13" fill="${fill}"
+           stroke="#fff" stroke-width="2"/>`;
+      if(li===0)
+        g+=`<text x="${l.x-24}" y="${y+4}" font-size="11.5"
+             fill="${isSent?'#00838A':'#1A1A16'}" text-anchor="end"
+             ${isSent?'font-weight="bold"':''}>${inputs[i]}</text>`;
+    });
+    if(li===1||li===2)
+      g+=`<text x="${l.x}" y="${H-52}" font-size="16" fill="#9A958B" text-anchor="middle">⋮</text>
+          <text x="${l.x}" y="${H-32}" font-size="10.5" fill="#6E6A61" text-anchor="middle">ReLU</text>`;
+  });
+  g+=`<text x="${L[3].x+26}" y="${pos[3][0]+4}" font-size="12" fill="#1A1A16">expected return</text>`;
+  g+=`<text x="${L[3].x+26}" y="${pos[3][0]+20}" font-size="11" fill="#6E6A61">e.g. +0.031</text>`;
+  g+=`<text x="190" y="${H-14}" font-size="11" fill="#00838A" text-anchor="middle">
+       the one input the LLM contributes</text>`;
+  g+="</svg>";
+  document.getElementById('nn').innerHTML=g;
+}
+
+drawArch(); drawSteps(); drawNN(); showDetail('ann');
+</script>
+</body>
+</html>

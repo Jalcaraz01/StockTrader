@@ -1,20 +1,33 @@
 // GUI and the full pipeline: load -> features -> split -> normalise -> train -> evaluate -> sentiment -> rank -> allocate -> plan -> explain
-let NEWS=null;
+let NEWS=null,NEWS_FILE=null,TYPED={M:{},n:0,bad:[]};
+const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function refreshNews(){TYPED=parseTyped($('typed').value||'');NEWS=mergeNews(NEWS_FILE,TYPED)}
+// Headlines scored on the final date: published on/after fromS and strictly before asof (the day after the last bar).
+function newsWindow(){const L=new Date(DATA.mx+'T00:00:00Z');L.setUTCDate(L.getUTCDate()+1);const asof=L.toISOString().slice(0,10),f=new Date(L);f.setUTCDate(f.getUTCDate()-31);return{asof,fromS:f.toISOString().slice(0,10)}}
+// Which news symbols match the price file, which do not, and how many headlines fall in the scoring window.
+function newsMatch(){const r={un:[],unN:0,hit:0,inWin:0};if(!NEWS||!DATA)return r;const w=newsWindow();
+ for(const k in NEWS.M){const a=NEWS.M[k];if(DATA.st[k]){r.hit++;r.inWin+=a.filter(h=>h.d<w.asof&&h.d>=w.fromS).length}else{r.un.push(k);r.unN+=a.length}}return r}
 const f3=x=>x.toFixed(3),sg3=x=>(x>=0?'+':'')+x.toFixed(3),tbl=(h,r)=>`<div class="sc"><table><thead><tr>${h.map((x,i)=>`<th${i?' class="n"':''}>${x}</th>`).join('')}</tr></thead><tbody>${r.map(c=>'<tr>'+c.map((x,i)=>`<td${i?' class="n"':''}>${x}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`;
 const sec=(id,t,h)=>{$(id).innerHTML=`<div class="sl">${t}</div>`+h};
 function showInfo(){let h=DATA?`<b>${DATA.n}</b> stocks · <b>${DATA.rows.toLocaleString()}</b> price rows · ${DATA.mn} → ${DATA.mx}`:'No prices loaded.';
- h+='<br>'+(NEWS?`<b>${NEWS.n.toLocaleString()}</b> headlines · <b>${NEWS.syms}</b> symbols · ${NEWS.mn} → ${NEWS.mx}`:'No news loaded: sentiment will be 0.');$('info').innerHTML=h}
+ h+='<br>'+(NEWS?`<b>${NEWS.n.toLocaleString()}</b> headlines · <b>${NEWS.syms}</b> symbols · ${NEWS.mn} → ${NEWS.mx}`+(TYPED.n?` (${TYPED.n} typed)`:''):'No news loaded: sentiment will be 0.');
+ if(TYPED.bad.length)h+=`<div class="msg bad" style="margin:8px 0 0">Typed line${TYPED.bad.length>1?'s':''} ${TYPED.bad.slice(0,10).join(', ')}${TYPED.bad.length>10?'…':''} could not be read. Use: SYMBOL, date, headline</div>`;
+ if(NEWS&&DATA){const m=newsMatch(),w=newsWindow();
+  if(m.un.length)h+=`<div class="msg bad" style="margin:8px 0 0">${m.unN.toLocaleString()} headline${m.unN===1?'':'s'} for ${m.un.length} symbol${m.un.length===1?'':'s'} not in the price file will be ignored: ${m.un.slice(0,12).map(escH).join(', ')}${m.un.length>12?', …':''}. Use the same tickers as the price file (upper/lower case does not matter).</div>`;
+  h+=`<br>${m.hit} of ${DATA.n} stocks have headlines · <b>${m.inWin.toLocaleString()}</b> fall in the window scored for the final date (${w.fromS} up to, not including, ${w.asof}).`}
+ $('info').innerHTML=h}
 function setDates(){$('teststart').value=DATA.all[Math.floor(DATA.all.length*.8)];$('valstart').value=DATA.all[Math.floor(DATA.all.length*.64)]}
 const bad=e=>{$('info').innerHTML='<span style="color:var(--sell)">'+e.message+'</span>'};
 $('file').onchange=async e=>{try{DATA=loadCSV(await e.target.files[0].text());setDates();showInfo()}catch(x){bad(x)}};
-$('newsfile').onchange=async e=>{try{NEWS=loadNews(await e.target.files[0].text());showInfo()}catch(x){bad(x)}};
-$('sample').onclick=()=>{SAMPLE=SAMPLE||makeSample();DATA=loadCSV(SAMPLE);NEWS=loadNews(makeNews(DATA));setDates();$('hold').value='SYN03,100\nSYN11,50';showInfo()};
+$('newsfile').onchange=async e=>{try{NEWS_FILE=loadNews(await e.target.files[0].text());refreshNews();showInfo()}catch(x){bad(x)}};
+$('typed').oninput=()=>{refreshNews();showInfo()};
+$('sample').onclick=()=>{SAMPLE=SAMPLE||makeSample();DATA=loadCSV(SAMPLE);NEWS_FILE=loadNews(makeNews(DATA));refreshNews();setDates();$('hold').value='SYN03,100\nSYN11,50';showInfo()};
 function lossChart(h){const W=640,H=200,m=Math.max(...h.tr,...h.va),n=Math.max(h.tr.length,2),pt=(a)=>a.map((v,i)=>`${(30+i*(W-40)/(n-1)).toFixed(1)},${(H-20-v/m*(H-40)).toFixed(1)}`).join(' ');
  return`<svg class="ch" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="var(--gold)" stroke-width="2" points="${pt(h.tr)}"/><polyline fill="none" stroke="var(--cta)" stroke-width="2" points="${pt(h.va)}"/><text x="34" y="14" font-size="11" fill="var(--gold)">train</text><text x="80" y="14" font-size="11" fill="var(--cta)">validation</text><text x="${W-90}" y="${H-4}" font-size="10" fill="var(--dim)">epoch ${h.tr.length}</text></svg>`}
-async function forestProbs(R,tr,te,rng){const edges=[];for(let f=0;f<F;f++){const v=Float64Array.from(tr,i=>R[i].f[f]).sort(),e=[];for(let b=1;b<NB;b++)e.push(v[Math.floor(b*v.length/NB)]);edges.push(e)}
+async function forestProbs(R,tr,te,rng){const edges=[];for(let f=0;f<NF;f++){const v=Float64Array.from(tr,i=>R[i].f[f]).sort(),e=[];for(let b=1;b<NB;b++)e.push(v[Math.floor(b*v.length/NB)]);edges.push(e)}
  const bin=(f,x)=>{const e=edges[f];let lo=0,hi=NB-1;while(lo<hi){const m=(lo+hi)>>1;if(e[m]<x)lo=m+1;else hi=m}return lo};
- const Xb=new Uint8Array(R.length*F),y=new Uint8Array(R.length);R.forEach((r,i)=>{for(let f=0;f<F;f++)Xb[i*F+f]=bin(f,r.f[f]);y[i]=r.y>0?1:0});
- const p=new Float32Array(R.length),imp=new Float64Array(F),T=100,m=Math.min(tr.length,20000);
+ const Xb=new Uint8Array(R.length*NF),y=new Uint8Array(R.length);R.forEach((r,i)=>{for(let f=0;f<NF;f++)Xb[i*NF+f]=bin(f,r.f[f]);y[i]=r.y>0?1:0});
+ const p=new Float32Array(R.length),imp=new Float64Array(NF),T=100,m=Math.min(tr.length,20000);
  for(let t=0;t<T;t++){const idx=new Int32Array(m);for(let i=0;i<m;i++)idx[i]=tr[Math.floor(rng()*tr.length)];const tree=grow(Xb,y,idx,{depth:8,leaf:20,mtry:3},rng,imp);for(const i of te)p[i]+=walk(tree,Xb,i)/T;if(t%10===9)await tick()}return p}
 function dirTop(te,R,score,thr){let ok=0;for(const i of te)if((score[i]>thr?1:0)===(R[i].y>0?1:0))ok++;const s=[...te].sort((a,b)=>score[b]-score[a]),q=Math.max(1,Math.floor(s.length/5));return{acc:ok/te.length,top:s.slice(0,q).reduce((a,i)=>a+R[i].fw,0)/q}}
 const ids=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10'];
@@ -22,10 +35,10 @@ $('run').onclick=async()=>{const O=$('out'),btn=$('run');
  try{if(!DATA)throw new Error('Load prices (or the demo data) first.');
   const vs=$('valstart').value,ts=$('teststart').value,hid=$('hidden').value.split(',').map(Number).filter(x=>x>0),lr=+$('lr').value,epochs=+$('epochs').value,cash=+$('cash').value,fee=+$('fee').value,N=+$('topn').value,w=+$('sw').value;
   if(!vs||!ts||vs>=ts)throw new Error('Validation must start before the test block.');if(!hid.length||!(lr>0)||!(epochs>=1)||!(cash>0)||!(fee>=0)||!(N>=1)||!(w>=0))throw new Error('Check the network size, learning rate, epochs, cash, fee, picks and weight.');
-  btn.disabled=true;$('prog').style.display='block';$('prog').removeAttribute('value');O.innerHTML='<h2>Pipeline</h2>'+ids.map(i=>`<div id="${i}"></div>`).join('');
+  refreshNews();btn.disabled=true;$('prog').style.display='block';$('prog').removeAttribute('value');O.innerHTML='<h2>Pipeline</h2>'+ids.map(i=>`<div id="${i}"></div>`).join('');
   const st=t=>{$('status').textContent=t};st('Building features…');await tick();
   // 1 data
-  sec('s1','1 · Data loaded',`<table><tr><td>Prices</td><td class="n">${DATA.n} stocks · ${DATA.rows.toLocaleString()} rows · ${DATA.mn} → ${DATA.mx}</td></tr><tr><td>News</td><td class="n">${NEWS?`${NEWS.n.toLocaleString()} headlines · ${NEWS.syms} symbols (${(NEWS.n/Math.max(1,NEWS.syms)).toFixed(1)} per symbol) · ${NEWS.mn} → ${NEWS.mx}`:'none loaded'}</td></tr></table>`);
+  sec('s1','1 · Data loaded',`<table><tr><td>Prices</td><td class="n">${DATA.n} stocks · ${DATA.rows.toLocaleString()} rows · ${DATA.mn} → ${DATA.mx}</td></tr><tr><td>News</td><td class="n">${NEWS?(m=>`${NEWS.n.toLocaleString()} headlines${TYPED.n?` (${TYPED.n} typed)`:''} · ${NEWS.syms} symbols (${(NEWS.n/Math.max(1,NEWS.syms)).toFixed(1)} per symbol) · ${m.hit} of ${DATA.n} stocks matched${m.un.length?`, ${m.unN} headlines for unknown symbols ignored`:''}`)(newsMatch())+` · ${NEWS.mn} → ${NEWS.mx}`:'none loaded'}</td></tr></table>`);
   // 2 features
   const R=DATA.R||(DATA.R=buildRows(DATA));
   const tr=[],va=[],te=[],lv=[];let dTV=0,dVT=0;
@@ -55,12 +68,12 @@ $('run').onclick=async()=>{const O=$('out'),btn=$('run');
   const allAvg=te.reduce((a,i)=>a+R[i].fw,0)/te.length,r2=1-sseN/sseB;
   sec('s6','6 · Model comparison on the test block',tbl(['Model','Direction accuracy','vs baseline','Mean abs. error','R² vs train-mean','Top-fifth avg return'],[
    [`Baseline (always “${maj?'up':'down'}”, train-mean return)`,pct(base),'–',f3(maeB/te.length),'0 (reference)','–'],
-   ['Assignment 2 forest (100 trees, depth 8)',pct(mF.acc),((mF.acc-base)*100).toFixed(1)+' pts','–','–',pct(mF.top)],
+   ['Assignment 2 forest (100 trees, depth 8)',pct(mF.acc),((mF.acc-base)*100).toFixed(1)+' pts','n/a (classifier)','n/a (classifier)',pct(mF.top)],
    [`Neural network (${[NF,...hid,1].join('→')})`,pct(mN.acc),((mN.acc-base)*100).toFixed(1)+' pts',f3(maeN/te.length),r2.toFixed(4),pct(mN.top)]])
-   +`<div class="note">All test rows average ${pct(allAvg)} over 20 days. Top-fifth = realised return of the rows each model ranked highest.</div>`
+   +`<div class="note">Both models use the same ${NF} features (${FN.slice(0,NF).join(', ')}), the same training rows and the same test rows. The forest votes up/down, so it has no return estimate to score with error or R²; it is compared on direction accuracy and top-fifth return. All test rows average ${pct(allAvg)} over 20 days. Top-fifth = realised return of the rows each model ranked highest.</div>`
    +(mN.acc>.8||mF.acc>.8||r2>.5?'<div class="msg bad">Accuracy above 80% or R² this high almost certainly means a leak. Do not trust this run.</div>':(mN.acc-base<.01?'<div class="msg neu">The network is within about a point of the baseline: it found almost nothing. Report that as it is.</div>':'')));
   // 7 predictions + sentiment (live rows: as of the final bar)
-  const lastDay=new Date(DATA.mx+'T00:00:00Z');lastDay.setUTCDate(lastDay.getUTCDate()+1);const asof=lastDay.toISOString().slice(0,10),from=new Date(lastDay);from.setUTCDate(from.getUTCDate()-31);const fromS=from.toISOString().slice(0,10);
+  const{asof,fromS}=newsWindow();
   const live=lv.map(i=>({s:R[i].s,px:R[i].px,pred:fwd(net,row(X,i))})).sort((a,b)=>b.pred-a.pred),P=Math.min(live.length,Math.max(20,3*N)),pool=live.slice(0,P);
   st('Scoring sentiment…');
   const hl=s=>((NEWS&&NEWS.M[s])||[]).filter(h=>h.d<asof&&h.d>=fromS).slice(-8);

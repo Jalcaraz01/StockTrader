@@ -1,5 +1,4 @@
 // Feed-forward network: inputs -> hidden (ReLU) -> 1 linear output, MSE loss, Adam, early stopping on validation.
-const NF=6; // the six recommended features (first six of FN)
 function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(6.2832*r())}
 function mkNet(sz,r,b0){const W=[],B=[];for(let l=0;l<sz.length-1;l++){const i=sz[l],o=sz[l+1],s=Math.sqrt(2/i);W.push(Float64Array.from({length:i*o},()=>gauss(r)*s));B.push(new Float64Array(o))}
  B[B.length-1][0]=b0;const z=a=>a.map(x=>new Float64Array(x.length));
