@@ -1,4 +1,4 @@
-// Assignment 1 planner, rebuilt as a function that scales: each stock's cheapest trades are worked out on their own
+// BACKUP planner, used only if the Assignment 1 A* search (js/a1_solver.js) stops at its state limit: each stock's cheapest trades are worked out on their own
 // (signed-digit decomposition over lots 1/10/100), then ordered so shares and cash never go negative.
 // Cheapest signed lots for a gap of n shares: at the 1s and 10s place either overshoot or undershoot (d or d-10);
 // trying all four combinations and keeping the fewest trades gives the true minimum (e.g. 95 = +100 -5, six trades).

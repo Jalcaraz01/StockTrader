@@ -22,13 +22,22 @@ $('file').onchange=async e=>{try{DATA=loadCSV(await e.target.files[0].text());se
 $('newsfile').onchange=async e=>{try{NEWS_FILE=loadNews(await e.target.files[0].text());refreshNews();showInfo()}catch(x){bad(x)}};
 $('typed').oninput=()=>{refreshNews();showInfo()};
 $('sample').onclick=()=>{SAMPLE=SAMPLE||makeSample();DATA=loadCSV(SAMPLE);NEWS_FILE=loadNews(makeNews(DATA));refreshNews();setDates();$('hold').value='SYN03,100\nSYN11,50';showInfo()};
-function lossChart(h){const W=640,H=200,m=Math.max(...h.tr,...h.va),n=Math.max(h.tr.length,2),pt=(a)=>a.map((v,i)=>`${(30+i*(W-40)/(n-1)).toFixed(1)},${(H-20-v/m*(H-40)).toFixed(1)}`).join(' ');
- return`<svg class="ch" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="var(--gold)" stroke-width="2" points="${pt(h.tr)}"/><polyline fill="none" stroke="var(--cta)" stroke-width="2" points="${pt(h.va)}"/><text x="34" y="14" font-size="11" fill="var(--gold)">train</text><text x="80" y="14" font-size="11" fill="var(--cta)">validation</text><text x="${W-90}" y="${H-4}" font-size="10" fill="var(--dim)">epoch ${h.tr.length}</text></svg>`}
-async function forestProbs(R,tr,te,rng){const edges=[];for(let f=0;f<NF;f++){const v=Float64Array.from(tr,i=>R[i].f[f]).sort(),e=[];for(let b=1;b<NB;b++)e.push(v[Math.floor(b*v.length/NB)]);edges.push(e)}
- const bin=(f,x)=>{const e=edges[f];let lo=0,hi=NB-1;while(lo<hi){const m=(lo+hi)>>1;if(e[m]<x)lo=m+1;else hi=m}return lo};
- const Xb=new Uint8Array(R.length*NF),y=new Uint8Array(R.length);R.forEach((r,i)=>{for(let f=0;f<NF;f++)Xb[i*NF+f]=bin(f,r.f[f]);y[i]=r.y>0?1:0});
- const p=new Float32Array(R.length),imp=new Float64Array(NF),T=100,m=Math.min(tr.length,20000);
- for(let t=0;t<T;t++){const idx=new Int32Array(m);for(let i=0;i<m;i++)idx[i]=tr[Math.floor(rng()*tr.length)];const tree=grow(Xb,y,idx,{depth:8,leaf:20,mtry:3},rng,imp);for(const i of te)p[i]+=walk(tree,Xb,i)/T;if(t%10===9)await tick()}return p}
+// Loss chart: train and validation loss per epoch, the "predict the average" reference (epoch 0) as a dashed line,
+// y-axis values, epoch ticks, and a marker at the epoch whose weights were kept.
+// zoom=true draws only validation against the reference, so a small gap between them is visible.
+function lossChart(h,bi,zoom){const W=640,H=zoom?170:230,L=64,Rm=12,T=36,B=30,ref=h.v0,all=zoom?[...h.va,ref]:[...h.tr,...h.va,ref],a0=Math.min(...all),b0=Math.max(...all),pd=(b0-a0)*.08||b0*.01,lo=Math.max(0,a0-pd),hi=b0+pd,n=Math.max(h.tr.length,2);
+ const X=i=>L+i*(W-L-Rm)/(n-1),Yv=v=>T+(hi-v)/(hi-lo)*(H-T-B),pt=a=>a.map((v,i)=>`${X(i).toFixed(1)},${Yv(v).toFixed(1)}`).join(' ');
+ let g=`<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Training and validation loss by epoch">`;
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Yv(v).toFixed(1);g+=`<line x1="${L}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="var(--bd)" stroke-width="1"/><text x="${L-6}" y="${+y+3}" font-size="10" fill="var(--dim)" text-anchor="end">${v.toFixed(5)}</text>`}
+ const tk=[...new Set([0,Math.round((h.tr.length-1)/2),h.tr.length-1])].filter(i=>i>=0);
+ for(const i of tk)g+=`<text x="${X(i).toFixed(1)}" y="${H-12}" font-size="10" fill="var(--dim)" text-anchor="middle">${i+1}</text>`;
+ g+=`<text x="${W-Rm}" y="${H-1}" font-size="10" fill="var(--dim)" text-anchor="end">epoch</text><text x="4" y="12" font-size="10" fill="var(--dim)">MSE</text>`;
+ const yr=Yv(ref).toFixed(1);g+=`<line x1="${L}" x2="${W-Rm}" y1="${yr}" y2="${yr}" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ if(bi>0)g+=`<line x1="${X(bi-1).toFixed(1)}" x2="${X(bi-1).toFixed(1)}" y1="${T}" y2="${H-B}" stroke="var(--buy)" stroke-width="1" stroke-dasharray="2 3"/><text x="${(X(bi-1)+4).toFixed(1)}" y="${T-6}" font-size="10" fill="var(--buy)">kept: epoch ${bi}</text>`;
+ if(h.tr.length)g+=(zoom?'':`<polyline fill="none" stroke="var(--gold)" stroke-width="2" points="${pt(h.tr)}"/>`)+`<polyline fill="none" stroke="var(--cta)" stroke-width="2" points="${pt(h.va)}"/>`;
+ const lx=zoom?L+4:L+50;g+=(zoom?`<text x="${W-Rm}" y="14" font-size="11" fill="var(--dim)" text-anchor="end">zoomed: validation only</text>`:`<text x="${L+4}" y="14" font-size="11" fill="var(--gold)">train</text>`)
+  +`<text x="${lx}" y="14" font-size="11" fill="var(--cta)">validation</text><text x="${lx+76}" y="14" font-size="11" fill="var(--dim)">- - predict the average (validation)</text></svg>`;
+ return g}
 function dirTop(te,R,score,thr){let ok=0;for(const i of te)if((score[i]>thr?1:0)===(R[i].y>0?1:0))ok++;const s=[...te].sort((a,b)=>score[b]-score[a]),q=Math.max(1,Math.floor(s.length/5));return{acc:ok/te.length,top:s.slice(0,q).reduce((a,i)=>a+R[i].fw,0)/q}}
 const ids=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10'];
 $('run').onclick=async()=>{const O=$('out'),btn=$('run');
@@ -57,20 +66,25 @@ $('run').onclick=async()=>{const O=$('out'),btn=$('run');
   // 5 train
   st('Training network…');$('prog').max=epochs;$('prog').value=0;
   const rng=rngf(11),ytr=tr.reduce((a,i)=>a+Y[i],0)/tr.length,net=mkNet([NF,...hid,1],rng,ytr);
-  const res=await trainNet(net,tr,va,X,Y,{rng,epochs,lr,batch:+$('batch').value||64,patience:+$('pat').value||10,cap:+$('cap').value||20000},(h,ep,stop)=>{$('prog').value=ep;st(`Epoch ${ep}/${epochs}  train ${h.tr[ep-1].toFixed(5)}  val ${h.va[ep-1].toFixed(5)}`);sec('s5','5 · Network training',lossChart(h))});
-  sec('s5','5 · Network training',lossChart(res.h)+`<div class="note">Architecture ${[NF,...hid,1].join('→')}, ReLU, linear output, MSE, Adam (lr ${lr}). Best validation loss ${res.best.toFixed(5)} at epoch ${res.bi} of ${res.h.tr.length} run; weights restored to that epoch.</div>`);
+  const res=await trainNet(net,tr,va,X,Y,{rng,epochs,lr,batch:+$('batch').value||64,patience:+$('pat').value||10,cap:+$('cap').value||20000},(h,ep,stop)=>{$('prog').value=ep;st(`Epoch ${ep}/${epochs}  train ${h.tr[ep-1].toFixed(5)}  val ${h.va[ep-1].toFixed(5)}`);sec('s5','5 · Network training',lossChart(h,0)+lossChart(h,0,true))});
+  sec('s5','5 · Network training',lossChart(res.h,res.bi)+lossChart(res.h,res.bi,true)+`<div class="note">Architecture ${[NF,...hid,1].join('→')}, ReLU, linear output, MSE, Adam (lr ${lr}). The network starts out predicting the training-average return (${pct(ytr)}) for every row: validation loss ${res.h.v0.toFixed(5)}, the dashed line. ${res.h.tr.length} epoch${res.h.tr.length===1?'':'s'} run.</div>`
+   +(res.bi===0?`<div class="msg neu">The network never beat predicting the average: no epoch got validation loss below ${res.h.v0.toFixed(5)}. The price features carry little usable signal here, so the weights were reset to the starting point and every stock gets the same predicted return (${pct(ytr)}); the network cannot rank them. A smaller network or a lower learning rate may do better. Report this as it is.</div>`
+   :`<div class="note">Best validation loss ${res.best.toFixed(5)} at epoch ${res.bi}, ${(100*(1-res.best/res.h.v0)).toFixed(2)}% below predicting the average; weights restored to that epoch.</div>`));
   // 6 evaluate on test (touched once)
   st('Evaluating, training comparison forest…');$('prog').removeAttribute('value');await tick();
   const pn=new Float64Array(R.length);for(const i of te)pn[i]=fwd(net,row(X,i));
   const maj=tr.reduce((a,i)=>a+(R[i].y>0?1:0),0)*2>=tr.length?1:0,base=te.filter(i=>(R[i].y>0?1:0)===maj).length/te.length;
-  const pf=await forestProbs(R,tr,te,rngf(5)),mF=dirTop(te,R,pf,.5),mN=dirTop(te,R,pn,0);
+  const fo={trees:+$('ftrees').value||100,depth:+$('fdepth').value||5};$('prog').max=fo.trees;$('prog').value=0;
+  const FA=await forestA2(R,tr,te,fo,(t,n)=>{$('prog').value=t;st(`Training Assignment 2 forest: tree ${t} of ${n}…`)});
+  const pf=FA.pf,mF=dirTop(te,R,pf,.5),mS=dirTop(te,R,FA.ps,.5),mN=dirTop(te,R,pn,0);
   let sseN=0,sseB=0,maeN=0,maeB=0;for(const i of te){const e=pn[i]-R[i].fw,b=ytr-R[i].fw;sseN+=e*e;sseB+=b*b;maeN+=Math.abs(e);maeB+=Math.abs(b)}
   const allAvg=te.reduce((a,i)=>a+R[i].fw,0)/te.length,r2=1-sseN/sseB;
   sec('s6','6 · Model comparison on the test block',tbl(['Model','Direction accuracy','vs baseline','Mean abs. error','R² vs train-mean','Top-fifth avg return'],[
    [`Baseline (always “${maj?'up':'down'}”, train-mean return)`,pct(base),'–',f3(maeB/te.length),'0 (reference)','–'],
-   ['Assignment 2 forest (100 trees, depth 8)',pct(mF.acc),((mF.acc-base)*100).toFixed(1)+' pts','n/a (classifier)','n/a (classifier)',pct(mF.top)],
+   [`Assignment 2 forest (your forest.js: ${fo.trees} trees, depth ${fo.depth})`,pct(mF.acc),((mF.acc-base)*100).toFixed(1)+' pts','n/a (classifier)','n/a (classifier)',pct(mF.top)],
+   ['Assignment 2 single tree (no depth limit)',pct(mS.acc),((mS.acc-base)*100).toFixed(1)+' pts','n/a (classifier)','n/a (classifier)',pct(mS.top)],
    [`Neural network (${[NF,...hid,1].join('→')})`,pct(mN.acc),((mN.acc-base)*100).toFixed(1)+' pts',f3(maeN/te.length),r2.toFixed(4),pct(mN.top)]])
-   +`<div class="note">Both models use the same ${NF} features (${FN.slice(0,NF).join(', ')}), the same training rows and the same test rows. The forest votes up/down, so it has no return estimate to score with error or R²; it is compared on direction accuracy and top-fifth return. All test rows average ${pct(allAvg)} over 20 days. Top-fifth = realised return of the rows each model ranked highest.</div>`
+   +`<div class="note">Both models use the same ${NF} features (${FN.slice(0,NF).join(', ')}), the same training rows and the same test rows. Forest training accuracy ${pct(FA.trainAcc)}; most important features: ${FA.importance.map((v,f)=>[FN[f],v]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([n,v])=>n+' '+v.toFixed(3)).join(', ')}. The forest votes up/down, so it has no return estimate to score with error or R²; it is compared on direction accuracy and top-fifth return. All test rows average ${pct(allAvg)} over 20 days. Top-fifth = realised return of the rows each model ranked highest.</div>`
    +(mN.acc>.8||mF.acc>.8||r2>.5?'<div class="msg bad">Accuracy above 80% or R² this high almost certainly means a leak. Do not trust this run.</div>':(mN.acc-base<.01?'<div class="msg neu">The network is within about a point of the baseline: it found almost nothing. Report that as it is.</div>':'')));
   // 7 predictions + sentiment (live rows: as of the final bar)
   const{asof,fromS}=newsWindow();
@@ -88,18 +102,23 @@ $('run').onclick=async()=>{const O=$('out'),btn=$('run');
   ($('hold').value||'').split(/\r?\n/).forEach(l=>{const p=l.split(',').map(x=>x.trim());if(!p[0])return;const s=p[0].toUpperCase(),q=parseInt(p[1]);if(!DATA.st[s]||!(q>=0))throw new Error(`Holding “${l}” is not a known stock with a share count.`);hold[s]=q;lastPx[s]=lastPx[s]??DATA.st[s].c[DATA.st[s].c.length-1]});
   const total=cash+Object.keys(hold).reduce((a,s)=>a+hold[s]*lastPx[s],0);
   const noSent=live.slice(0,N).map(c=>c.s);
-  let plan=null,picks=null,hair=0;
+  let plan=null,picks=null,hair=0,why='';const alim=+$('alim').value||200000,px={};for(const s in lastPx)px[s]=Math.round(lastPx[s]*100);
+  st('Planning trades with the Assignment 1 A* search…');$('prog').removeAttribute('value');
   for(let k=0;k<=20&&!plan;k++){const bud=total*(1-k*.01)/N,pk=[];for(const c of ranked){if(pk.length>=N)break;const sh=Math.floor(bud/c.px);if(sh>=1)pk.push({...c,sh})}
-   const goal={},px={};pk.forEach(p=>goal[p.s]=p.sh);for(const s in lastPx)px[s]=Math.round(lastPx[s]*100);
-   const pl=planTrades(hold,goal,px,Math.round(cash*100),Math.round(fee*100));if(pl){plan=pl;picks=pk;hair=k}}
-  if(!plan)throw new Error('No legal trade sequence reaches an affordable portfolio. Check cash, fee and holdings.');
+   const goal={};pk.forEach(p=>goal[p.s]=p.sh);
+   const r=await planA1(hold,goal,px,Math.round(cash*100),Math.round(fee*100),alim);
+   if(r.steps){plan={...r,method:'astar'};picks=pk;hair=k}
+   else if(r.limit){const pl=planTrades(hold,goal,px,Math.round(cash*100),Math.round(fee*100));if(pl){plan={...pl,method:'backup'};picks=pk;hair=k}}
+   else why=r.infeasible[0]}
+  if(!plan)throw new Error('No legal trade sequence reaches an affordable portfolio. '+(why||'Check cash, fee and holdings.'));
   const spent=picks.reduce((a,p)=>a+p.sh*p.px,0),csv='Symbol,Target Shares,Price ($)\n'+picks.map(p=>`${p.s},${p.sh},${p.px.toFixed(2)}`).join('\n');
   const chg=picks.filter(p=>!noSent.includes(p.s)).length;
   sec('s8','8 · Goal portfolio',`<div class="note">Budget = cash + current holdings = ${usd(total)}${hair?`, reduced ${hair}% to leave room for fees`:''}; equal dollars (${usd(total*(1-hair*.01)/N)}) across the top ${picks.length}. Without sentiment the top ${N} would be ${noSent.join(', ')}; sentiment changed ${chg} pick${chg===1?'':'s'}.</div>`
    +tbl(['Stock','Shares','Price','Value','Predicted','Sentiment'],picks.map(p=>[p.s,p.sh.toLocaleString(),usd(p.px),usd(p.sh*p.px),sg3(p.pred),p.sent.toFixed(2)]))+`<div class="note">Goal portfolio value ${usd(spent)} · assignment 1 format below.</div><textarea rows="${Math.min(10,picks.length+2)}" readonly>${csv}</textarea><div class="row" style="margin-top:8px"><div><button id="dl" type="button">Download CSV</button></div></div>`);
   $('dl').onclick=()=>saveFile('goal-portfolio.csv',csv,'text/csv');
   const cashEnd=plan.steps.length?plan.steps[plan.steps.length-1].cashAfter:Math.round(cash*100);
-  sec('s9','9 · Planned trade sequence',`<div class="msg ${plan.optimal?'ok':'neu'}">${plan.steps.length} trade${plan.steps.length===1?'':'s'}, total fees ${usd(plan.fees/100)}. ${plan.optimal?'Provably the fewest trades: it matches the per-stock lower bound.':`Legal, and within ${plan.steps.length-plan.lower} trade(s) of the lower bound of ${plan.lower}; cash limits forced extra moves.`}</div>`
+  sec('s9','9 · Planned trade sequence',(plan.method==='astar'?`<div class="msg ok">${plan.steps.length} trade${plan.steps.length===1?'':'s'}, total fees ${usd(plan.fees/100)}. Planned by your Assignment 1 A* search with heuristic h2. h2 never overestimates, so this is the fewest trades possible (ties broken toward the most cash left). A* expanded ${plan.expansions.toLocaleString()} states in ${Math.round(plan.ms)} ms; h2's first estimate was ${plan.h0} trades.</div>`
+   :`<div class="msg neu">${plan.steps.length} trade${plan.steps.length===1?'':'s'}, total fees ${usd(plan.fees/100)}. A* stopped at its ${alim.toLocaleString()}-state limit, so the backup planner made this plan: legal, cash never below zero, ${plan.optimal?'and it matches the per-stock lower bound, so it is still the fewest trades.':`within ${plan.steps.length-plan.lower} trade(s) of the lower bound of ${plan.lower}.`} Raise the A* state limit to let A* search further.</div>`)
    +tbl(['#','Side','Stock','Qty','Price','Value','Fee','Cash after'],plan.steps.map((t,i)=>[i+1,`<b style="color:var(--${t.dir==='BUY'?'buy':'sell'})">${t.dir}</b>`,t.sym,t.lot,usd(lastPx[t.sym]),usd(t.lot*lastPx[t.sym]),usd(fee),usd(t.cashAfter/100)]))+`<div class="note">Cash never goes below zero: the lowest balance after any trade is ${usd(Math.min(...plan.steps.map(t=>t.cashAfter),Math.round(cash*100))/100)}. Cash at the end: ${usd(cashEnd/100)}.</div>`);
   // 10 explain
   st('Writing explanation…');
