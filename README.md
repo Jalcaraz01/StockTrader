@@ -1,4 +1,4 @@
-# Stock Trader (Assignment 3)
+# Stock Trader (CS 4200 Class Project)
 
 One browser application: price history → features → neural network (expected 20-day return) → LLM news sentiment → ranking → goal portfolio → cheapest trade plan (Assignment 1 planner) → written explanation.
 
@@ -22,14 +22,37 @@ No install and no server. Unzip, keep the `css` and `js` folders next to `index.
 ## Supply an API key
 Tick **Use the LLM**, paste your Anthropic API key into **API key**, and set **Model** if you want a different one. The key stays in the page's memory and is sent only to `api.anthropic.com`; it is never saved. The LLM scores headlines (JSON score and a short reason) and writes the explanation. It is never asked for prices, dates or arithmetic.
 
+### Cost cap
+Two limits in panel 4 keep the bill small:
+- **Max headlines to score** (default 2,000). Per stock, the app picks the last 8 headlines before the final decision date, then spreads the rest of its share evenly across the months of history. Headlines are scored 25 per call, so 2,000 headlines take about 80 calls.
+- **Spending cap** (default $1.00 per run). The app adds up the token counts the API reports and stops calling once the cap is reached. Anything not scored by then counts as neutral (0).
+
+The panel shows an estimate before you run. With 2,000 headlines it is about $0.40 on `claude-sonnet-5-5` and about $0.02 on `claude-haiku-5-5`, plus a few cents for the per-stock summaries. Scores are kept in the browser (localStorage, by model and headline), so running again with the same model costs nothing. Stage 3b has **Download scored headlines**: load that CSV (it has a `score` column) as the headline file, and anyone can rerun with the same sentiment and no key.
+
+## For graders: reproduce the sentiment results without an API key
+`scored-headlines.csv` holds the 1,980 headline scores from the LLM run (model `claude-sonnet-5-5`), with columns symbol, timestamp, headline and score.
+
+1. Open `index.html` and load `prices.csv` as the price file.
+2. Load **`scored-headlines.csv`** as the headline file, instead of `news.csv`.
+3. Leave everything else at the default, with **Current holdings** empty (hidden layers `32,16`, learning rate `0.001`, batch size `256`, as the walkthrough suggests).
+4. Leave **Use the LLM** unticked, and click **Run full pipeline**.
+
+The app reads the scores from the file and makes no API calls. Stage 3b should say "Pre-scored in the headline file: 1,980". Stages 3b–6 (sentiment coverage, normalization, both networks and the comparison table) then match the LLM-on run exactly.
+
+Two parts need a live LLM and show their offline versions instead: the per-stock reasons in stage 7 ("offline") and the written plan in stage 10 (template). The file holds only the scored headlines, so the headline counts in stage 7 can be lower than with `news.csv`. The screenshots in `screenshots/LLM on/` show those parts from the real run.
+
 ## Offline mode
-Leave **Use the LLM** unticked (or leave the key empty). Every sentiment becomes 0.00 with reason "offline", the explanation comes from a built-in template, and everything else runs the same. Any LLM failure falls back to this automatically.
+Leave **Use the LLM** unticked (or leave the key empty). Every sentiment becomes 0.00 with reason "offline", network B (with sentiment) is skipped because its 7th input would be 0 for every row, the explanation comes from a built-in template, and everything else runs the same. Any LLM failure falls back to this automatically.
 
 ## Notes
 - Features use bars strictly before each row's date; the scaler is fit on training rows only; the split is chronological with a 20-day embargo at both boundaries; the test block is used once.
 - The network starts out predicting the training-average return for every row (output weights zero). That starting point is scored on validation (the dashed line on the loss charts) and can be chosen by early stopping, so the network is never worse on validation than predicting the average. If no epoch beats it, the app says so.
-- Headlines are filtered to those published strictly before the decision date, and the app stops if one slips through.
-- Sentiment is not part of the network's inputs here; it is combined with the predicted return in the ranking (final score = predicted return + weight × sentiment). It cannot be back-tested without historical scored headlines.
+- Headlines are filtered to those published strictly before the decision date, both for the final-date prompts and for the sentiment input on every row. The app stops if one slips through.
+- Stage 1 lists the headline count for each stock and checks for unadjusted stock splits (any one-day move above 40% is flagged).
+- Sentiment is the network's 7th input. Each row's value is the average score of that stock's scored headlines dated in the 31 days before its decision date, not including the decision date itself. Rows with no scored headline get 0. The value is normalized with training statistics, like the other six.
+- Two networks are trained with the same seed, settings and rows: A on the 6 price features (sentiment zeroed out) and B on all 7 inputs. Both appear in the comparison table ("ANN, 6 features" and "ANN + LLM sentiment") with the with/without difference. Live predictions use whichever network had the lower validation loss (the test block is never used for this choice). The final score still adds weight × the per-stock summary sentiment.
+- The LLM sees only headline text, but it may know how a company did later (look-ahead through its training data), so a gain from sentiment can be partly leakage.
+- Stage 4 shows the validation and test means after scaling. They are near 0 but not exactly 0, which shows the training mean and std dev were reused.
 - The demo headlines are fictional and random; they carry no information about returns.
 - Reused, unchanged: `js/a1_solver.js` is Assignment 1's `solver.js` (A* with heuristic h2, run in a background worker) and plans every trade sequence; `js/a2_forest.js` is Assignment 2's `forest.js` (random forest, default 100 trees, depth 5) and is the model the network is compared with, on the same 6 features and rows. `js/bridge.js` converts data to and from their formats.
 - `js/planner.js` is a backup planner, used only if A* stops at its state limit (Advanced, panel 3); the app says when that happens.

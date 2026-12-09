@@ -19,11 +19,12 @@ function makeSample(){const r=rngf(7),g=()=>Math.sqrt(-2*Math.log(r()+1e-12))*Ma
 
 // ---- news: CSV with symbol, timestamp (or date), headline ----
 function loadNews(txt){const L=txt.split(/\r?\n/),hd=L[0].split(',').map(s=>s.replace(/"/g,'').trim().toLowerCase()),ix=a=>hd.findIndex(h=>a.includes(h));
- const si=ix(['symbol','ticker','name','stock']),ti=ix(['timestamp','date','datetime','time','published']),hi=ix(['headline','title','text']);
+ const si=ix(['symbol','ticker','name','stock']),ti=ix(['timestamp','date','datetime','time','published']),hi=ix(['headline','title','text']),ci=ix(['score','sentiment']);
  if([si,ti,hi].some(i=>i<0))throw new Error('News file needs symbol, timestamp (or date) and headline columns.');
  const M={};let n=0,mn='9',mx='0';
  for(let i=1;i<L.length;i++){const l=L[i];if(!l)continue;const p=l.includes('"')?l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/):l.split(',');const d=iso(p[ti]||'');if(!d||!p[hi])continue;
-  (M[p[si].replace(/"/g,'').trim().toUpperCase()]??=[]).push({d,t:p[ti].replace(/"/g,'').trim(),h:p[hi].replace(/"/g,'').trim()});n++;if(d<mn)mn=d;if(d>mx)mx=d}
+  const o={d,t:p[ti].replace(/"/g,'').trim(),h:p[hi].replace(/"/g,'').trim()},v=ci<0?NaN:parseFloat(p[ci]);if(isFinite(v))o.sc=Math.max(-1,Math.min(1,v)); // optional pre-scored column
+  (M[p[si].replace(/"/g,'').trim().toUpperCase()]??=[]).push(o);n++;if(d<mn)mn=d;if(d>mx)mx=d}
  for(const k in M)M[k].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);return{M,n,syms:Object.keys(M).length,mn,mx}}
 // Typed/pasted headlines: one per line "SYMBOL, date or timestamp, headline". The headline may contain commas.
 function parseTyped(txt){const M={},bad=[];let n=0;

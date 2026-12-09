@@ -1,0 +1,67 @@
+CS 4200 Class Project - One-Page Summary
+
+For this project, we worked with 30 US stocks using daily prices from 2018 to
+2023 (45,270 rows) along with 85,960 real headlines from the FNSPID dataset.
+Each row uses the six price and volume features from Assignment 2, and the label
+is the 20-day forward return, meaning how much the stock actually moved over the
+next 20 trading days. The data was split by date with a 20-day embargo, so
+training runs until October 2021, validation covers November 2021 to October
+2022, and the test block runs from October 2022 to December 2023 and was only
+used once, leaving about 42,000 usable rows. We used the walkthrough's suggested
+network, with two hidden layers of 32 and 16 units, ReLU, Adam at a learning
+rate of 0.001, a batch size of 256, and early stopping on validation.
+
+Moving on to which model won, these were the results on the test block:
+
+  Model                        Direction acc.   R^2      Top-fifth return
+  Baseline (always "up")           57.8%        0         -
+  Assignment 2 forest              57.9%        n/a       3.3%
+  Single tree (no depth limit)     51.9%        n/a       2.1%
+  ANN, 6 features (32, 16)         53.0%        -0.034    2.8%
+  ANN + LLM sentiment (7 inputs)   57.8%        0.000     3.8%
+
+In other words, no model meaningfully beat the baseline at predicting direction,
+and the forest basically matched it. However, the 6-feature network is the more
+interesting case. It beat simply predicting the average return by 0.78% on
+validation, but on test it fell 4.7 points below the baseline with an R^2 of
+-0.034, and the fifth of stocks it ranked highest returned 2.8% compared to 3.3%
+for the forest. With this being said, we think what it learned from the training
+and validation years did not carry over to 2023, which is the memorising the
+walkthrough warns about with bigger networks. The more honest conclusion is that
+these price features carry very little signal, and it did not help that
+validation fell during the 2022 bear market.
+
+The question is, did sentiment help? We would say no, and this is why. The LLM
+(claude-sonnet-5-5) scored 1,980 headlines from -1 to +1 for about $0.30, and
+each row's seventh input is the average score of that stock's headlines from the
+31 days before its decision date. However, with sentiment added, the network
+never beat predicting the average, so it predicted 1.5% for every stock. Its
+better test numbers only look better because the 6-feature network did worse
+than the average, not because sentiment added information. We think this
+happened for three reasons: the cost cap left only about one scored headline per
+stock per month, most scores were close to neutral so the input barely changed,
+and public news tends to be priced in quickly. Because of this, the app ranked
+the stocks with the 6-feature network, since it had the lower validation loss.
+On the other hand, the per-stock summary sentiment still adjusted the final
+score and swapped 1 of the 8 picks, bringing in COST and leaving out SLB.
+
+When it comes to the portfolio itself, the budget was the $100,000 in cash with
+no current holdings. The picks were NKE, ORCL, AMD, T, ABBV, COST, MRK, and
+AMGN, at about $12,500 each, and the Assignment 1 A* planner found 57 trades,
+the fewest possible, with $285 in fees, $666.41 left, and cash never going below
+zero.
+
+Another important question is whether the LLM invented any numbers, and the
+answer is no, since the app checks every number in the explanation against the
+prompt and all of them appeared there. However, the paragraph said the picks
+came from a network that "does not weigh news", which is true of the network but
+leaves out that news sentiment is what brought COST into the plan. This was not
+invented, but it is misleading because of what it leaves out, which is exactly
+why the LLM only handles words while the code handles every number.
+
+Lastly, there are some limitations to keep in mind. The results come from one
+seed and one date split, the LLM may already know how these companies did later
+through its training data, and the stocks were chosen for their full news
+coverage. With all this being said, the app also runs fully offline, and with
+scored-headlines.csv, a grader can reproduce the sentiment results without an
+API key.
