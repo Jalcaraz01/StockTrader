@@ -23,7 +23,10 @@ Leave **Use the LLM** unticked (or leave the key empty). Every sentiment becomes
 
 ## Notes
 - Features use bars strictly before each row's date; the scaler is fit on training rows only; the split is chronological with a 20-day embargo at both boundaries; the test block is used once.
+- The network starts out predicting the training-average return for every row (output weights zero). That starting point is scored on validation (the dashed line on the loss charts) and can be chosen by early stopping, so the network is never worse on validation than predicting the average. If no epoch beats it, the app says so.
 - Headlines are filtered to those published strictly before the decision date, and the app stops if one slips through.
 - Sentiment is not part of the network's inputs here; it is combined with the predicted return in the ranking (final score = predicted return + weight × sentiment). It cannot be back-tested without historical scored headlines.
 - The demo headlines are fictional and random; they carry no information about returns.
-- Files: `js/features.js`, `js/forest.js` (Assignment 2), `js/planner.js` (Assignment 1, rebuilt to scale), `js/nn.js`, `js/llm.js`, `js/app.js` (GUI and pipeline).
+- Reused, unchanged: `js/a1_solver.js` is Assignment 1's `solver.js` (A* with heuristic h2, run in a background worker) and plans every trade sequence; `js/a2_forest.js` is Assignment 2's `forest.js` (random forest, default 100 trees, depth 5) and is the model the network is compared with, on the same 6 features and rows. `js/bridge.js` converts data to and from their formats.
+- `js/planner.js` is a backup planner, used only if A* stops at its state limit (Advanced, panel 3); the app says when that happens.
+- Other files: `js/features.js` (features and labels), `js/nn.js` (network), `js/llm.js` (LLM calls), `js/data.js` (loading), `js/app.js` (GUI and pipeline).
